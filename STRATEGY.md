@@ -41,6 +41,11 @@ evidence for an uptrend against BTC is strong, and get out when it fades".
   reserving the spend of any buy still waiting to fill, so a buy is never
   rejected for insufficient BTC while a switch sell is still pending;
   rotations sell first and buy once the proceeds have landed.
+- **Drawdown guard.** If equity ever falls **8%** under its peak, exit
+  whatever is held and stay out for 8 hours. The score multiplies by
+  (1 − worst drawdown), so a deep slide is doubly expensive; the guard
+  caps how much of it one misread regime can cause. It never tripped on
+  the practice window (worst drawdown 3.4%) — it is insurance, not signal.
 - **Eligibility fallback.** If nothing has traded by step 264, buy 20% of
   the strongest asset once, guaranteeing the one-filled-trade bar even in
   a flat or falling window where the gate never opens.

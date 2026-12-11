@@ -44,6 +44,8 @@ CHECK_EVERY = 8         # re-rank every 2 hours
 SWITCH_MARGIN = 0.002   # challenger must beat the held asset by 0.2pp
 FEE_KEEP = 0.997        # 0.3% fee on every fill
 FALLBACK_STEP = 264     # guarantee one filled trade before the window ends
+DD_GUARD = 0.08         # equity 8% under its peak: exit and cool down
+DD_COOLDOWN = 32        # steps (8 hours) out of the market after a guard trip
 HOLD = {"action": "hold"}
 
 
@@ -59,6 +61,8 @@ class Bot:
         self.current_t = None
         self.trades = 0
         self.fallback_done = False
+        self.equity_peak = 1.0
+        self.cooldown_until = -1
 
     # -- market state ----------------------------------------------------
     def equity(self):
@@ -186,11 +190,22 @@ class Bot:
         equity = self.equity()
         held = self.qty[asset] * close_price > 1e-9
 
+        # Drawdown guard: the score multiplies by (1 - worst drawdown),
+        # so a deep slide is doubly expensive. If equity falls 8% under
+        # its peak, abandon the position and stay out for 8 hours rather
+        # than riding a regime the gate misread all the way down.
+        self.equity_peak = max(self.equity_peak, equity)
+        if equity < self.equity_peak * (1.0 - DD_GUARD):
+            self.target = None
+            self.cooldown_until = max(self.cooldown_until,
+                                      self.step + DD_COOLDOWN)
+
         if held and asset != self.target:
             self.pending[asset] = ("sell", 100, equity, t)
             return {"action": "sell", "pct": 100}
 
-        if not held and asset == self.target and equity > 0:
+        if (not held and asset == self.target and equity > 0
+                and self.step > self.cooldown_until):
             # Never ask for more BTC than the balance holds, reserving the
             # spend of any buy still waiting to fill: while a switch sell
             # is pending this keeps the buy fillable (or defers it a step
